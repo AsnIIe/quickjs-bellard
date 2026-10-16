@@ -2195,12 +2195,12 @@ namespace quickjs {
 			std::string err;
 			if (!cast_check<T>(err, strict))
 				throw type_error(err);
-			const char* s = JS_ToCString(context, jsvalue);
-			if (!s)
+			const char* cstr = JS_ToCString(context, jsvalue);
+			if (!cstr)
 				throw type_error("string is nullptr");
-			std::string str(s);
-			JS_FreeCString(context, s);
-			return s;
+			std::string str(cstr);
+			JS_FreeCString(context, cstr);
+			return str;
 		}
 
 		template<typename T>
@@ -2209,10 +2209,10 @@ namespace quickjs {
 			std::string err;
 			if (!cast_check<T>(err, strict))
 				throw type_error(err);
-			T s = T(context, jsvalue);
-			if (!s)
+			T str = T(context, jsvalue);
+			if (!str)
 				throw type_error("string is invalid");
-			return s;
+			return str;
 		}
 
 		template<typename T>
