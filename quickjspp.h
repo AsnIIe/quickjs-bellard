@@ -2935,6 +2935,83 @@ namespace quickjs {
 		using fn_t = std::function<typename type_traits::function::function_traits<std::decay_t<Fn>>::signature>;
 		return type_traits::detail::new_value_impl<fn_t>(ctx, fn_t(std::forward<Fn>(fn)));
 	}
+
+	/**
+	* @brief Construct a JS object of @p classId by invoking its registered
+	*        constructor with the given arguments.
+	*
+	* Each C++ argument is converted via `quickjs::toJSValue` and then passed to
+	* the class constructor synchronously.
+	*
+	* @tparam Args Argument types, perfectly forwarded to `quickjs::toJSValue`.
+	* @param ctx     QuickJS context.
+	* @param classId Target class ID (its constructor must be registered).
+	* @param args    Arguments forwarded to the JS constructor.
+	* @return The newly constructed JS object. If the class has no constructor,
+	*         or if argument conversion or constructor invocation yields a JS
+	*         exception, the returned value is that exception value.
+	*/
+	template <typename... Args>
+	inline quickjs::JSValueRef construct(JSContext* ctx, JSClassID classId, Args&&... args) {
+		std::vector<JSValueRef> arg_refs;
+		arg_refs.reserve(sizeof...(args));
+		using expander = int[];
+		(void)expander {
+			0, (arg_refs.emplace_back(
+				quickjs::toJSValue(ctx, std::forward<Args>(args))
+			), 0)...
+		};
+		quickjs::JSValueRef constructor(ctx, JS_GetClassConstructor(ctx, classId));
+		if (constructor.is<JSType::exception>()) {
+			return std::move(constructor);
+		}
+		std::vector<JSValue> argvs;
+		for (size_t i = 0; i < sizeof...(args); ++i)
+			argvs.emplace_back(arg_refs[i].get());
+		return quickjs::JSValueRef(ctx, JS_CallConstructor(ctx, *constructor, argvs.size(), argvs.data()));
+	}
+
+	/**
+	* @brief Construct a JS object of @p classId using an explicit
+	*        `new.target`, invoking its registered constructor with the given
+	*        arguments.
+	*
+	* Behaves like the basic `construct()` overload, but uses
+	* `JS_CallConstructor2` so the `new.target` can be specified explicitly.
+	* This is useful when emulating `Reflect.construct()` or subclass
+	* construction semantics. Each C++ argument is converted via
+	* `quickjs::toJSValue` and passed to the constructor synchronously.
+	*
+	* @tparam Args Argument types, perfectly forwarded to `quickjs::toJSValue`.
+	* @param ctx        QuickJS context.
+	* @param classId    Target class ID (its constructor must be registered).
+	* @param new_target The `new.target` value passed to the constructor; it
+	*                   determines the prototype of the created object.
+	* @param args       Arguments forwarded to the JS constructor.
+	* @return The newly constructed JS object. If the class has no constructor,
+	*         or if argument conversion or constructor invocation yields a JS
+	*         exception, the returned value is that exception value.
+	*/
+	template <typename... Args>
+	inline quickjs::JSValueRef construct2(JSContext* ctx, JSClassID classId, JSValue new_target, Args&&... args) {
+		std::vector<JSValueRef> arg_refs;
+		arg_refs.reserve(sizeof...(args));
+		using expander = int[];
+		(void)expander {
+			0, (arg_refs.emplace_back(
+				quickjs::toJSValue(ctx, std::forward<Args>(args))
+			), 0)...
+		};
+		quickjs::JSValueRef constructor(ctx, JS_GetClassConstructor(ctx, classId));
+		if (constructor.is<JSType::exception>()) {
+			return std::move(constructor);
+		}
+		std::vector<JSValue> argvs;
+		for (size_t i = 0; i < sizeof...(args); ++i)
+			argvs.emplace_back(arg_refs[i].get());
+		return quickjs::JSValueRef(ctx, JS_CallConstructor2(ctx, *constructor, new_target, argvs.size(), argvs.data()));
+	}
+
 }
 #endif //__cplusplus
 
