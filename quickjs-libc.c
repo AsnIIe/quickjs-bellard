@@ -192,6 +192,7 @@ typedef struct {
     struct list_head link;
     int(*poll)(void*);
     void* data;
+    void(*finalizer)(void*);
     int asyncpoll_id;
     BOOL async;
 #if !defined(_WIN32)
@@ -4423,6 +4424,8 @@ void js_std_free_handlers(JSRuntime *rt)
     thread_lock(&ts->mutex_t);
     list_for_each_safe(el, el1, &ts->asyncpoll_list) {
         JSThreadAsyncPoll* tp = list_entry(el, JSThreadAsyncPoll, link);
+        if (tp->finalizer)
+            tp->finalizer(tp->data);
         list_del(&tp->link);
         free(tp);
     }
@@ -4676,6 +4679,8 @@ int js_std_await_jobs(JSContext* ctx) {
         if (tp->async) {
             rc = tp->poll(tp->data);
             if (rc <= 0) {
+                if (tp->finalizer)
+                    tp->finalizer(tp->data);
                 list_del(&tp->link);
                 free(tp);
             }
@@ -4727,7 +4732,7 @@ JSValue js_std_jobs_exception(JSContext* ctx) {
     return val;
 }
 
-static JSThreadAsyncPoll* js_new_asyncpoll(JSRuntime* rt, JS_BOOL(*poll_func)(void*), void* data, BOOL async) {
+static JSThreadAsyncPoll* js_new_asyncpoll(JSRuntime* rt, JS_BOOL(*poll_func)(void*), void* data, void(*finalizer)(void*), BOOL async) {
     JSThreadState* ts = (JSThreadState*)JS_GetRuntimeThreadLocal(rt);
     JSThreadAsyncPoll* tp;
     if (!ts || !poll_func)
@@ -4748,6 +4753,7 @@ static JSThreadAsyncPoll* js_new_asyncpoll(JSRuntime* rt, JS_BOOL(*poll_func)(vo
 
     tp->poll = poll_func;
     tp->data = data;
+    tp->finalizer = finalizer;
     tp->async = async;
 
     if (!tp->async) {
@@ -4767,15 +4773,15 @@ static JSThreadAsyncPoll* js_new_asyncpoll(JSRuntime* rt, JS_BOOL(*poll_func)(vo
 }
 
 /* add polling function to queue, thread safe, all poll_func invoke in js_std_await_jobs, return 0 if exception */
-int js_std_post_asyncpoll(JSRuntime* rt, int(*poll_func)(void*), void* data) {
-    JSThreadAsyncPoll* tp = js_new_asyncpoll(rt, poll_func, data, TRUE);
+int js_std_post_asyncpoll(JSRuntime* rt, int(*poll_func)(void*), void* data, void(*finalizer)(void*)) {
+    JSThreadAsyncPoll* tp = js_new_asyncpoll(rt, poll_func, data, finalizer, TRUE);
     if (!tp)
         return 0;
     return tp->asyncpoll_id;
 }
 
 /* execute or add polling function to queue, thread safe, blocks the current thread until execution completed, return <= 0 if exception */
-int js_std_send_asyncpoll(JSRuntime* rt, int(*poll_func)(void*), void* data, int64_t timeout) {
+int js_std_send_asyncpoll(JSRuntime* rt, int(*poll_func)(void*), void* data, void(*finalizer)(void*), int64_t timeout) {
     JSThreadState* ts = (JSThreadState*)JS_GetRuntimeThreadLocal(rt);
     if (!ts || !poll_func)
         return 0;
@@ -4787,7 +4793,7 @@ int js_std_send_asyncpoll(JSRuntime* rt, int(*poll_func)(void*), void* data, int
         return 1;
     }
     /* add polling function to queue, blocks the current thread until execution completed */
-    JSThreadAsyncPoll* tp = js_new_asyncpoll(rt, poll_func, data, FALSE);
+    JSThreadAsyncPoll* tp = js_new_asyncpoll(rt, poll_func, data, finalizer, FALSE);
     if (!tp)
         return 0;
 
@@ -4824,13 +4830,15 @@ int js_std_send_asyncpoll(JSRuntime* rt, int(*poll_func)(void*), void* data, int
 #endif
 
     thread_lock(&ts->mutex_t);
+    if (tp->finalizer)
+        tp->finalizer(tp->data);
     free(tp);
     thread_unlock(&ts->mutex_t);
     return ret;
 }
 
 /* remove polling function, thread safe */
-void* js_std_remove_asyncpoll(JSRuntime* rt, int id) {
+void js_std_remove_asyncpoll(JSRuntime* rt, int id) {
     JSThreadState* ts = (JSThreadState*)JS_GetRuntimeThreadLocal(rt);
     if (!ts || id <= 0)
         return NULL;
@@ -4839,11 +4847,11 @@ void* js_std_remove_asyncpoll(JSRuntime* rt, int id) {
 
     struct list_head* el;
     struct list_head* el1;
-    void* data = NULL;
     list_for_each_safe(el, el1, &ts->asyncpoll_list) {
         JSThreadAsyncPoll* tp = list_entry(el, JSThreadAsyncPoll, link);
         if (tp->asyncpoll_id == id && tp->async) {
-            data = tp->data;
+            if (tp->finalizer)
+                tp->finalizer(tp->data);
             list_del(&tp->link);
             free(tp);
             break;
@@ -4851,7 +4859,6 @@ void* js_std_remove_asyncpoll(JSRuntime* rt, int id) {
     }
 
     thread_unlock(&ts->mutex_t);
-    return data;
 }
 
 JS_BOOL js_std_has_rejected_promise(JSContext * ctx) {
