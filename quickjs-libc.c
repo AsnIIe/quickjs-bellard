@@ -4870,13 +4870,11 @@ JSValue js_std_rejected_promise_reason(JSContext * ctx) {
     if (!ts)
         return reason;
 
-    struct list_head *el;
-    if (unlikely(!list_empty(&ts->rejected_promise_list))) {
-        list_for_each(el, &ts->rejected_promise_list) {
-            JSRejectedPromiseEntry *rp = list_entry(el, JSRejectedPromiseEntry, link);
-            reason = JS_DupValue(ctx, rp->reason);
-            JS_PromiseMarkAsHandled(ctx, rp->promise);
-        }
+    struct list_head *el, *el1;
+    list_for_each_safe(el, el1, &ts->rejected_promise_list) {
+        JSRejectedPromiseEntry *rp = list_entry(el, JSRejectedPromiseEntry, link);
+        reason = JS_DupValue(ctx, rp->reason);
+        JS_PromiseMarkAsHandled(ctx, rp->promise);
     }
     return reason;
 }
