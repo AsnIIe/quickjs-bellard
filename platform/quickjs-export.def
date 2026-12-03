@@ -14,6 +14,8 @@ JS_AddIntrinsicStringNormalize
 JS_AddIntrinsicTypedArrays
 JS_AddModuleExport
 JS_AddModuleExportList
+JS_AtomicsPollWaiters
+JS_AtomicsSetAsyncWaker
 JS_AtomToCStringLen
 JS_AtomToString
 JS_AtomToValue
@@ -68,14 +70,17 @@ JS_GetRuntimeOpaque
 JS_GetStripInfo
 JS_GetScriptOrModuleName
 JS_GetTypedArrayBuffer
+JS_GetTypedArrayType
 JS_HasException
 JS_HasProperty
 JS_Invoke
 JS_IsArray
+JS_IsArrayBuffer
 JS_IsConstructor
 JS_IsError
 JS_IsExtensible
 JS_IsFunction
+JS_IsImmutableArrayBuffer
 JS_IsInstanceOf
 JS_IsJobPending
 JS_IsLiveObject
@@ -109,6 +114,9 @@ JS_NewRuntime
 JS_NewRuntime2
 JS_NewStringLen
 JS_NewTypedArray
+JS_NewUint8Array
+JS_NewUint8ArrayCopy
+JS_NewUint8ArrayCopy2
 JS_ParseJSON
 JS_ParseJSON2
 JS_PreventExtensions
@@ -130,6 +138,7 @@ JS_SetConstructorBit
 JS_SetContextOpaque
 JS_SetGCThreshold
 JS_SetHostPromiseRejectionTracker
+JS_SetImmutableArrayBuffer
 JS_SetInterruptHandler
 JS_SetIsHTMLDDA
 JS_SetMaxStackSize
@@ -189,9 +198,9 @@ js_malloc_usable_size_rt
 js_mallocz
 js_mallocz_rt
 js_module_check_attributes
+js_module_import_type
 js_module_loader
 js_module_set_import_meta
-js_module_test_json
 js_realloc
 js_realloc2
 js_realloc_rt
@@ -201,7 +210,7 @@ js_std_await_jobs
 js_std_clear_timer
 js_std_dump_error
 js_std_eval_binary
-js_std_eval_binary_json_module
+js_std_eval_binary_data_module
 js_std_free_handlers
 js_std_init_handlers
 js_std_loop
@@ -270,7 +279,6 @@ JS_SetRuntimeThreadLocal
 JS_GetRuntimeThreadLocal
 JS_GetClassID2
 JS_IsAsyncFunction
-JS_IsArrayBuffer
 js_std_has_rejected_promise
 js_std_rejected_promise_reason
 JS_IsCFunction2
@@ -282,5 +290,4 @@ JS_IsWeakRef
 JS_IsWeakSet
 JS_IsWeakMap
 JS_IsDataView
-JS_GetTypedArrayType
 
